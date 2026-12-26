@@ -6,21 +6,22 @@ if [ -z "${DOMAIN:-}" ] || [ -z "${EMAIL:-}" ]; then
   exit 1
 fi
 
-run_lego_renew() {
-  /opt/lego renew \
+run_lego() {
+  /opt/lego run \
     --dns cloudflare \
     --domains="${DOMAIN}" \
     --domains="*.${DOMAIN}" \
     --email="${EMAIL}" \
     --renew-days 45 \
+    --accept-tos \
     --deploy-hook /opt/install_certs.sh
 }
 
 set +e
-run_lego_renew
+run_lego
 exit_code=$?
 set -e
-echo "initial renew exit code ${exit_code}"
+echo "initial lego exit code ${exit_code}"
 
 if [ ! -f "/etc/nginx/ssl/${DOMAIN}/${DOMAIN}.crt" ]; then
   mkdir -p "/etc/nginx/ssl/${DOMAIN}"
@@ -37,8 +38,8 @@ fi
 (
   while :; do
     sleep "${RENEW_INTERVAL:-12h}"
-    if ! run_lego_renew; then
-      echo "background lego renew failed (continuing)" >&2
+    if ! run_lego; then
+      echo "background lego run failed (continuing)" >&2
     fi
   done
 ) &

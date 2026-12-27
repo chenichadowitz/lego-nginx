@@ -28,7 +28,10 @@ if ! run_lego; then
 fi
 
 # If a valid cert already existed in LEGO_PATH, lego skipped the deploy hook — sync it now
-if [ ! -f "/etc/nginx/ssl/${DOMAIN}/${DOMAIN}.crt" ] && [ -f "${LEGO_PATH}/certificates/${DOMAIN}.crt" ]; then
+if [ -f "${LEGO_PATH}/certificates/${DOMAIN}.crt" ] && {
+  ! cmp -s "${LEGO_PATH}/certificates/${DOMAIN}.crt" "/etc/nginx/ssl/${DOMAIN}/${DOMAIN}.crt" ||
+  ! cmp -s "${LEGO_PATH}/certificates/${DOMAIN}.key" "/etc/nginx/ssl/${DOMAIN}/${DOMAIN}.key"
+}; then
   LEGO_HOOK_CERT_NAME="${DOMAIN}" \
   LEGO_HOOK_CERT_PATH="${LEGO_PATH}/certificates/${DOMAIN}.crt" \
   LEGO_HOOK_CERT_KEY_PATH="${LEGO_PATH}/certificates/${DOMAIN}.key" \

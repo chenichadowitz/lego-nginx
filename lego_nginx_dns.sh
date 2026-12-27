@@ -6,9 +6,14 @@ if [ -z "${DOMAIN:-}" ] || [ -z "${EMAIL:-}" ]; then
   exit 1
 fi
 
+export LEGO_DNS_RESOLVERS="${LEGO_DNS_RESOLVERS:-1.1.1.1:53,8.8.8.8:53}"
+LEGO_PATH="${LEGO_PATH:-/opt/.lego}"
+
 run_lego() {
   /opt/lego run \
+    --path "${LEGO_PATH}" \
     --dns cloudflare \
+    --key-type ec384 \
     --domains="${DOMAIN}" \
     --domains="*.${DOMAIN}" \
     --email="${EMAIL}" \
@@ -17,22 +22,17 @@ run_lego() {
     --deploy-hook /opt/install_certs.sh
 }
 
-set +e
-run_lego
-exit_code=$?
-set -e
-echo "initial lego exit code ${exit_code}"
+# Initial issuance or renewal (keep --domains="${DOMAIN}" first so cert-name stays "${DOMAIN}")
+if ! run_lego; then
+  echo "initial lego run failed" >&2
+fi
 
-if [ ! -f "/etc/nginx/ssl/${DOMAIN}/${DOMAIN}.crt" ]; then
-  mkdir -p "/etc/nginx/ssl/${DOMAIN}"
-  /opt/lego run \
-    --dns cloudflare \
-    --key-type ec384 \
-    --domains="${DOMAIN}" \
-    --domains="*.${DOMAIN}" \
-    --email="${EMAIL}" \
-    --accept-tos \
-    --deploy-hook /opt/first_time_install_certs.sh
+# If a valid cert already existed in LEGO_PATH, lego skipped the deploy hook — sync it now
+if [ ! -f "/etc/nginx/ssl/${DOMAIN}/${DOMAIN}.crt" ] && [ -f "${LEGO_PATH}/certificates/${DOMAIN}.crt" ]; then
+  LEGO_HOOK_CERT_NAME="${DOMAIN}" \
+  LEGO_HOOK_CERT_PATH="${LEGO_PATH}/certificates/${DOMAIN}.crt" \
+  LEGO_HOOK_CERT_KEY_PATH="${LEGO_PATH}/certificates/${DOMAIN}.key" \
+  /opt/install_certs.sh
 fi
 
 (
